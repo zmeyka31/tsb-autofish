@@ -158,6 +158,48 @@ local function tryRecast()
 	end
 end
 
+-- === ПРОВЕРКА: СВОЙ ЛИ ЭТО ВОСКЛИЦАТЕЛЬНЫЙ ЗНАК (РАДИУС 4 СТАДА) ===
+local function getObjPosition(obj)
+	if not obj then return nil end
+	if obj:IsA("BasePart") then return obj.Position end
+	if obj:IsA("Attachment") then return obj.WorldPosition end
+	if obj:IsA("BillboardGui") or obj:IsA("SurfaceGui") then
+		if obj.Adornee then
+			return getObjPosition(obj.Adornee)
+		end
+	end
+	if obj.Parent then
+		return getObjPosition(obj.Parent)
+	end
+	return nil
+end
+
+local function isMyExclamationMark(obj)
+	local char = LocalPlayer.Character
+	local myHrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not myHrp then return true end
+
+	local pos = getObjPosition(obj)
+	if not pos then return true end
+
+	local myDist = (pos - myHrp.Position).Magnitude
+	if myDist > 4 then return false end
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer and p.Character then
+			local otherHrp = p.Character:FindFirstChild("HumanoidRootPart")
+			if otherHrp then
+				local otherDist = (pos - otherHrp.Position).Magnitude
+				if otherDist + 0.5 < myDist then
+					return false
+				end
+			end
+		end
+	end
+
+	return true
+end
+
 -- === МЕНЮ ===
 local guiParent = getGuiParent()
 local old = guiParent:FindFirstChild("TSBAutoFishFinalGui") or PlayerGui:FindFirstChild("TSBAutoFishFinalGui")
@@ -294,7 +336,12 @@ if thrownFolder then
 	local c = thrownFolder.DescendantAdded:Connect(function(obj)
 		if not autoHookEnabled then return end
 		if obj.Name == "ExclamationMark" or obj.Name == "exclamation_mark" then
-			doHookClick()
+			task.defer(function()
+				if not autoHookEnabled then return end
+				if isMyExclamationMark(obj) then
+					doHookClick()
+				end
+			end)
 		end
 	end)
 	table.insert(connections, c)
